@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenList 自动刷新管理</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; padding-top: 50px; }
+        .container { max-width: 1200px; } /* 增加容器最大宽度 */
+        .status-bad { color: #dc3545; font-weight: bold; }
+        .status-ok { color: #198754; font-weight: bold; }
+        table td, table th {
+            white-space: nowrap; /* 防止单元格内容换行 */
+            vertical-align: middle; /* 垂直居中对齐 */
+        }
+        .table {
+            table-layout: fixed; /* 固定表格布局，确保列宽合理分配 */
+            width: 100%; /* 表格宽度100% */
+        }
+        /* 提高选择器优先级，确保斑马纹效果可见 */
+        table.table tbody tr:nth-child(odd) {
+            background-color: rgba(200, 255, 200, 0.3) !important; /* 使用更明显的浅绿色 */
+        }
+        td:nth-child(1) { /* 挂载路径列 */
+            max-width: 250px; /* 增加挂载路径列的最大宽度 */
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        td:nth-child(4) {
+            min-width: 100px;
+        }
+        td:nth-child(5) {
+            min-width: 120px;
+        }
+        td:nth-child(6) {
+            min-width: 120px;
+        }
+        td:nth-child(7) {
+            min-width: 180px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>OpenList 自动刷新管理</h2>
+        <div>
+            <button class="btn btn-outline-secondary me-2" onclick="openOpenListConfig()">配置OpenList</button>
+            <button class="btn btn-outline-danger" onclick="exitProgram()">退出程序</button>
+        </div>
+    </div>
+    
+    <!-- Tab切换 -->
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <a class="nav-link active" id="storage-tab" data-bs-toggle="tab" href="#storage" role="tab">存储管理</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="log-tab" data-bs-toggle="tab" href="#log" role="tab">操作日志</a>
+        </li>
+    </ul>
+    
+    <!-- Tab内容区域 -->
+    <div class="tab-content">
+        <!-- 存储管理Tab -->
+        <div class="tab-pane fade show active" id="storage" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5>存储列表</h5>
+                <button class="btn btn-outline-primary" onclick="fetchStorages()">刷新列表</button>
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>挂载路径</th>
+                                <th>驱动类型</th>
+                                <th>状态</th>
+                                <th>配置</th>
+                                <th>配置账号</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="storage-list">
+                            <!-- 数据将通过 JS 加载 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 操作日志Tab -->
+        <div class="tab-pane fade" id="log" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5>操作日志</h5>
+                <button class="btn btn-outline-primary" onclick="fetchLogs()">刷新日志</button>
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>时间</th>
+                                    <th>类型</th>
+                                    <th>操作内容</th>
+                                </tr>
+                            </thead>
+                            <tbody id="log-list">
+                                <!-- 日志数据将通过 JS 加载 -->
+                                <tr>
+                                    <td colspan="3" class="text-center">点击上方"刷新日志"按钮加载日志</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 配置模态框 -->
+<div class="modal fade" id="configModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">网盘配置</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="modal-storage-id">
+                <input type="hidden" id="modal-mount-path">
+                <div class="mb-3">
+                    <label class="form-label">账号</label>
+                    <input type="text" id="modal-username" class="form-control" placeholder="请输入账号">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">密码</label>
+                    <div class="input-group">
+                        <input type="password" id="modal-password" class="form-control" placeholder="请输入密码">
+                        <button class="btn btn-outline-secondary" type="button" id="toggle-password" onclick="togglePasswordVisibility()">
+                            <span id="password-icon">👁️</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveConfig()">保存配置</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- OpenList配置模态框 -->
+<div class="modal fade" id="openlistConfigModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">OpenList配置</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">OpenList地址</label>
+                    <input type="text" id="openlist-url" class="form-control" placeholder="https://openlist.example.com:8088">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">用户名</label>
+                    <input type="text" id="openlist-username" class="form-control" placeholder="admin">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">密码</label>
+                    <div class="input-group">
+                        <input type="password" id="openlist-password" class="form-control" placeholder="请输入密码">
+                        <button class="btn btn-outline-secondary" type="button" onclick="toggleOpenListPasswordVisibility()">
+                            <span id="openlist-password-icon">👁️</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">全局刷新时间 (Crontab表达式)</label>
+                    <input type="text" id="openlist-refresh-cron" class="form-control" placeholder="1 0 * * *" value="1 0 * * *">
+                    <div class="form-text">默认每天凌晨0:01刷新，格式：分 时 日 月 周</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveOpenListConfig()">保存配置</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let configModal;
+    let openlistConfigModal;
+    
+    document.addEventListener('DOMContentLoaded', () => {
+        configModal = new bootstrap.Modal(document.getElementById('configModal'));
+        openlistConfigModal = new bootstrap.Modal(document.getElementById('openlistConfigModal'));
+        fetchStorages();
+    });
+
+    async function fetchStorages() {
+        const tbody = document.getElementById('storage-list');
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center">加载中...</td></tr>';
+        
+        try {
+            const response = await fetch('/api/storages');
+            const data = await response.json();
+            tbody.innerHTML = '';
+            
+            data.forEach(s => {
+                const isBad = s.status.includes('500') || s.status.includes('UserInvalidOpenToken');
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${s.mount_path}</td>
+                    <td>${s.driver}</td>
+                    <td><span class="${isBad ? 'status-bad' : 'status-ok'}">${s.status || '正常'}</span></td>
+                    <td>${s.has_config ? '✅ 已配置' : '❌ 未配置'}</td>
+                    <td>${s.username || ''}</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary me-1" onclick='openConfig(${JSON.stringify(s)})'>配置</button>
+                        <button class="btn btn-sm btn-warning ${!s.has_config || s.status === 'work' ? 'disabled' : ''}" onclick="refreshStorage(${s.id})">手动刷新</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } catch (error) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">数据获取失败</td></tr>';
+        }
+    }
+
+    function openConfig(s) {
+        document.getElementById('modal-storage-id').value = s.id;
+        document.getElementById('modal-mount-path').value = s.mount_path;
+        document.getElementById('modal-username').value = s.username || '';
+        document.getElementById('modal-password').value = s.password || '';
+        // 确保密码默认隐藏
+        document.getElementById('modal-password').type = 'password';
+        document.getElementById('password-icon').textContent = '👁️';
+        configModal.show();
+    }
+
+    async function saveConfig() {
+        const payload = {
+            storage_id: parseInt(document.getElementById('modal-storage-id').value),
+            mount_path: document.getElementById('modal-mount-path').value,
+            username: document.getElementById('modal-username').value,
+            password: document.getElementById('modal-password').value
+        };
+
+        const res = await fetch('/api/config', { 
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            configModal.hide();
+            fetchStorages();
+        } else {
+            alert('保存失败');
+        }
+    }
+
+    async function refreshStorage(id) {
+        if (!confirm('确定要立即刷新 Token 吗？')) return;
+        
+        const res = await fetch(`/api/refresh/${id}`, { method: 'POST' });
+        if (res.ok) {
+            alert('刷新任务已在后台启动，请稍后查看状态');
+        } else {
+            const err = await res.json();
+            alert('错误: ' + err.detail);
+        }
+    }
+
+    async function exitProgram() {
+        if (confirm('确定要退出程序吗？')) {
+            try {
+                await fetch('/api/exit', { method: 'POST' });
+            } catch (error) {
+                // 忽略网络错误，因为服务器会立即关闭
+            } finally {
+                // 关闭当前页面
+                window.close();
+            }
+        }
+    }
+
+    function togglePasswordVisibility() {
+        const passwordInput = document.getElementById('modal-password');
+        const passwordIcon = document.getElementById('password-icon');
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            passwordIcon.textContent = '🙈';
+        } else {
+            passwordInput.type = 'password';
+            passwordIcon.textContent = '👁️';
+        }
+    }
+
+    // 打开OpenList配置模态框
+    async function openOpenListConfig() {
+        try {
+            const response = await fetch('/api/openlist/config');
+            const config = await response.json();
+            document.getElementById('openlist-url').value = config.url || '';
+            document.getElementById('openlist-username').value = config.username || '';
+            document.getElementById('openlist-password').value = config.password || '';
+            document.getElementById('openlist-refresh-cron').value = config.refresh_cron || '1 0 * * *';
+            // 确保密码默认隐藏
+            document.getElementById('openlist-password').type = 'password';
+            document.getElementById('openlist-password-icon').textContent = '👁️';
+            openlistConfigModal.show();
+        } catch (error) {
+            console.error('获取OpenList配置失败:', error);
+        }
+    }
+
+    // 保存OpenList配置
+    async function saveOpenListConfig() {
+        const payload = {
+            url: document.getElementById('openlist-url').value,
+            username: document.getElementById('openlist-username').value,
+            password: document.getElementById('openlist-password').value,
+            refresh_cron: document.getElementById('openlist-refresh-cron').value
+        };
+
+        try {
+            const res = await fetch('/api/openlist/config', { 
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                openlistConfigModal.hide();
+                // 重新获取存储列表
+                fetchStorages();
+            } else {
+                alert('保存OpenList配置失败');
+            }
+        } catch (error) {
+            console.error('保存OpenList配置失败:', error);
+            alert('保存OpenList配置失败');
+        }
+    }
+
+    // 切换OpenList密码显示状态
+    function toggleOpenListPasswordVisibility() {
+        const passwordInput = document.getElementById('openlist-password');
+        const passwordIcon = document.getElementById('openlist-password-icon');
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            passwordIcon.textContent = '🙈';
+        } else {
+            passwordInput.type = 'password';
+            passwordIcon.textContent = '👁️';
+        }
+    }
+
+    // 获取日志内容
+    async function fetchLogs() {
+        const tbody = document.getElementById('log-list');
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center">加载中...</td></tr>';
+        
+        try {
+            const response = await fetch('/api/logs?line_count=200');
+            const logs = await response.json();
+            tbody.innerHTML = '';
+            
+            // 反转日志数组，使最新的日志显示在最上面
+            const reversedLogs = [...logs].reverse();
+            
+            reversedLogs.forEach(log => {
+                const tr = document.createElement('tr');
+                // 根据日志类型设置不同的背景色
+                if (log.type === 'manual') {
+                    tr.className = 'table-info';
+                } else if (log.type === 'auto') {
+                    tr.className = 'table-light';
+                }
+                
+                tr.innerHTML = `
+                    <td>${log.time || '-'}</td>
+                    <td>${log.type || '-'}</td>
+                    <td>${log.content || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } catch (error) {
+            console.error('获取日志失败:', error);
+            tbody.innerHTML = '<tr><td colspan="3" class="text-center text-danger">获取日志失败</td></tr>';
+        }
+    }
+    
+    // 监听Tab切换事件，当切换到日志Tab时自动刷新日志
+    document.addEventListener('DOMContentLoaded', function() {
+        const logTab = document.getElementById('log-tab');
+        const logTabPane = document.getElementById('log');
+        
+        logTab.addEventListener('shown.bs.tab', function() {
+            // 当日志Tab显示时，自动刷新日志
+            fetchLogs();
+        });
+    });
+</script>
+</body>
+</html>

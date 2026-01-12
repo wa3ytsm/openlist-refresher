@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+requests
+playwright
+apscheduler
+peewee
+pydantic
+jinja2

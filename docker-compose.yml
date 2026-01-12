@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  openlist-refresher:
+    build: .
+    image: openlist-refresher:latest
+    container_name: openlist-refresher
+    restart: unless-stopped
+    ports:
+      - "8349:8349"
+    volumes:
+      # Mount a local 'data' folder to /data in the container for persistence
+      - ./data:/data
+    environment:
+      - APP_DATA_DIR=/data
+      - TZ=Asia/Shanghai
